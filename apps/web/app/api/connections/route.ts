@@ -57,6 +57,7 @@ export async function POST(request: Request) {
   }
 
   const data = {
+    tenantId: tenant.id,
     platform: platform as any,
     name: String(body.name || tenant.name),
     apiBaseUrl: String(body.baseUrl || "") || null,
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
   if (connection) {
     connection = await db.storeConnection.update({ where: { id: connection.id }, data });
   } else {
-    connection = await db.storeConnection.create({ data });
+    connection = await db.storeConnection.create({ data: data as any });
   }
 
   return jsonOk({ ok: true, connection: { id: connection.id, status: connection.status, platform: connection.platform } });
