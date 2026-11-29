@@ -94,6 +94,14 @@ services:
         value: llama-3.3-70b-versatile
       - key: LLM_PROVIDER
         value: groq
+      - key: NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL
+        value: /dashboard
+      - key: NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL
+        value: /onboarding
+      - key: NEXT_PUBLIC_CLERK_SIGN_UP_FORCE_REDIRECT_URL
+        value: /onboarding
+      - key: ADMIN_EMAILS
+        sync: false
       - key: WIDGET_ALLOWED_ORIGINS
         sync: false
       - key: TENANT_API_KEY_SALT

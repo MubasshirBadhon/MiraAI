@@ -1,8 +1,24 @@
 import Link from "next/link";
 import { CheckCircle2, PlugZap, Sparkles, Wallet } from "lucide-react";
+import { getCurrentUser } from "@/lib/auth";
 import { OnboardingForm } from "@/components/onboarding-form";
 
-export default function OnboardingPage() {
+export const dynamic = "force-dynamic";
+
+export default async function OnboardingPage() {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-gradient-to-br from-violet-50 via-white to-cyan-50 p-6">
+        <div className="w-full max-w-md rounded-3xl border border-border bg-white p-8 text-center shadow-card">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-violet-600 text-2xl text-white">🤖</div>
+          <h1 className="mt-5 text-2xl font-bold">Sign in to create a workspace</h1>
+          <p className="mt-3 text-sm text-muted-foreground">Mira needs to know which owner the store belongs to. Sign in first, then you&apos;ll land back here.</p>
+          <Link href="/sign-in" className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white">Go to sign in</Link>
+        </div>
+      </main>
+    );
+  }
   return (
     <main className="grid min-h-screen place-items-center bg-gradient-to-br from-violet-50 via-white to-cyan-50 p-6">
       <div className="grid w-full max-w-4xl gap-10 lg:grid-cols-2">

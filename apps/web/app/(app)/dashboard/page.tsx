@@ -34,6 +34,15 @@ export default async function DashboardPage() {
   const revenue = orders.reduce((sum: number, o: any) => sum + Number(o.total), 0);
   const recommenderEvents = recentEvents.filter((e: any) => e.type === "recommendation").length;
 
+  const provider = process.env.LLM_PROVIDER || "groq";
+  const providerKey: Record<string, string | undefined> = {
+    groq: process.env.GROQ_API_KEY,
+    openai: process.env.OPENAI_API_KEY,
+    openrouter: process.env.OPENROUTER_API_KEY,
+    anthropic: process.env.ANTHROPIC_API_KEY,
+  };
+  const aiReady = provider === "deterministic" || Boolean(providerKey[provider]);
+
   const stats = [
     { label: "Catalogue products", value: productCount.toLocaleString(), icon: Boxes, hint: "ready to recommend", tone: "from-violet-500 to-fuchsia-500" },
     { label: "Conversations", value: conversationCount.toLocaleString(), icon: MessageSquare, hint: "shoppers assisted", tone: "from-cyan-500 to-blue-500" },
@@ -59,6 +68,23 @@ export default async function DashboardPage() {
         <Link href="/dashboard/connect" className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-violet-700">
           Embed Mira <ArrowRight className="h-4 w-4" />
         </Link>
+      </div>
+
+      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-5 py-4 ${aiReady && productCount > 0 ? "border-emerald-200 bg-emerald-50/70" : "border-amber-200 bg-amber-50/70"}`}>
+        <div className="flex items-center gap-3">
+          <div className={`grid h-9 w-9 place-items-center rounded-xl ${aiReady && productCount > 0 ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}><Bot className="h-4 w-4" /></div>
+          <div>
+            <div className="text-sm font-semibold">{aiReady && productCount > 0 ? "Mira is ready to sell" : "Mira needs setup"}</div>
+            <div className="text-xs text-muted-foreground">
+              {aiReady ? `AI provider: ${provider} (${provider === "deterministic" ? "rule-based" : "LLM"})` : `AI key missing for ${provider} — replies are rule-based`}
+              {" · "}{productCount} products in catalogue
+            </div>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/dashboard/connect" className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-muted">Connect store</Link>
+          <Link href="/dashboard/products" className="rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-medium hover:bg-muted">Import products</Link>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

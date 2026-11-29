@@ -50,7 +50,12 @@ export async function getCurrentTenant() {
 
 export async function requireTenant() {
   const tenant = await getCurrentTenant();
-  if (!tenant) redirect("/sign-in");
+  if (!tenant) {
+    // A signed-in user without a workspace must finish onboarding, not be
+    // bounced back to the sign-in page (which would loop forever).
+    const user = await getCurrentUser();
+    redirect(user ? "/onboarding" : "/sign-in");
+  }
   return tenant;
 }
 

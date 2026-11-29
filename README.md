@@ -125,7 +125,7 @@ All `/api/widget/*` routes send CORS headers governed by `WIDGET_ALLOWED_ORIGINS
 
 ## Environment variables
 
-See `.env.example` for the full list. The important ones:
+See [`ENVIRONMENT.md`](./ENVIRONMENT.md) for the exact copy/paste values for your Render service and custom domain. The important ones:
 
 | Variable | Purpose |
 | --- | --- |

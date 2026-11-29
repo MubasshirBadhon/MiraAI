@@ -11,10 +11,13 @@ export default function SignUpPage() {
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-violet-600 text-2xl text-white">🤖</div>
           <h1 className="mt-5 text-2xl font-bold">Mira demo mode</h1>
           <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-            Sign-up is disabled without Clerk keys. Jump straight into the seeded demo workspace to explore everything Mira can do.
+            Clerk keys aren&apos;t configured, so there is no login screen. You can still create a real store workspace — it will be owned by the local demo user and saved in your database.
           </p>
-          <Button asChild className="mt-6 w-full"><Link href="/dashboard">Open demo dashboard →</Link></Button>
-          <Link href="/" className="mt-5 inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> Back to home</Link>
+          <Button asChild className="mt-6 w-full"><Link href="/onboarding">Create your workspace →</Link></Button>
+          <div className="mt-4 flex flex-col items-center gap-2">
+            <Link href="/dashboard" className="text-xs text-muted-foreground hover:text-foreground">Just explore the seeded demo dashboard</Link>
+            <Link href="/" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3 w-3" /> Back to home</Link>
+          </div>
         </div>
       </main>
     );

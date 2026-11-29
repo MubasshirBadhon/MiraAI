@@ -35,6 +35,8 @@ Set these in the Render dashboard (Blueprint env vars marked `sync: false`):
 | `LLM_PROVIDER` | `groq` (already set in the blueprint) |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | publishable key from the Clerk dashboard (safe for browser) |
 | `CLERK_SECRET_KEY` | secret key from the Clerk dashboard (secret) |
+| `ADMIN_EMAILS` | your Clerk login email — unlocks `/admin` (platform control page). In demo mode use `owner@mira.dev`. |
+| `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `/onboarding` — new users must create a store workspace before the dashboard works |
 | `TENANT_API_KEY_SALT` | a long random string generated locally, e.g. `openssl rand -hex 32` (secret) |
 | `DATABASE_URL` | filled automatically from `mira-postgres-free` (`fromDatabase`); for an external Postgres, comment out the `databases:` block and set this with `sync: false` |
 | `DIRECT_URL` | filled automatically from the same database; use a direct (non-pooled) endpoint when using an external provider |
