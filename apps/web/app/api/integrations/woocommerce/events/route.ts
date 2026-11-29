@@ -30,6 +30,7 @@ export async function POST(request: NextRequest) {
   const type = String(body.type || "woocommerce.event").slice(0, 80);
   await db.analyticsEvent.create({
     data: {
+      tenantId: tenant.id,
       type,
       payload: (body.payload ?? body) as any,
       conversationId: body.sessionId ? String(body.sessionId).slice(0, 120) : undefined,
@@ -40,6 +41,7 @@ export async function POST(request: NextRequest) {
     const externalId = String(body.order.id);
     const existing = await db.order.findFirst({ where: { externalId } });
     const data = {
+      tenantId: tenant.id,
       externalId,
       total: Number(body.order.total) || 0,
       currency: String(body.order.currency || "USD"),

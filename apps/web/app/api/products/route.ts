@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       if (found) {
         await db.product.update({ where: { id: found }, data });
       } else {
-        await db.product.create({ data: { ...data, externalId } });
+        await db.product.create({ data: { tenantId: tenant.id, ...data, externalId } });
       }
       imported++;
     }

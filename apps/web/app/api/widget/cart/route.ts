@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
   } else {
     cart = await db.cart.create({
       data: {
+        tenantId: tenant.id,
         sessionId,
         customerId: body.customerId ? String(body.customerId) : null,
         items: existing as any,
