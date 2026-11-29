@@ -125,7 +125,7 @@ All `/api/widget/*` routes send CORS headers governed by `WIDGET_ALLOWED_ORIGINS
 
 ## Environment variables
 
-See [`ENVIRONMENT.md`](./ENVIRONMENT.md) for the exact copy/paste values for your Render service and custom domain. The important ones:
+See [`ENVIRONMENT.md`](./ENVIRONMENT.md) for the exact copy/paste values for your Render service and custom domain, and [`DATABASE_CONNECTION.md`](./DATABASE_CONNECTION.md) for connecting Render PostgreSQL. The important ones:
 
 | Variable | Purpose |
 | --- | --- |

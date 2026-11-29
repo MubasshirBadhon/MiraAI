@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Download, PlugZap, Puzzle, ShieldCheck, Store } from "lucide-react";
 import { requireTenant } from "@/lib/auth";
 import { tenantDb } from "@mira/database";
@@ -50,7 +51,8 @@ export default async function ConnectPage() {
             <div className="flex items-center gap-2"><Puzzle className="h-5 w-5 text-violet-600" /><h2 className="font-semibold">WordPress plugin</h2></div>
             <p className="mt-1 text-xs text-muted-foreground">Prefer no code? Install the plugin, add your tenant ID in Settings → Mira, and it handles embedding, cart events and product sync for you.</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a href="/plugins/wordpress/mira-ai-shopping-companion.php" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"><Download className="h-3.5 w-3.5" /> View plugin files</a>
+              <a href="/downloads/mira-wordpress-plugin.zip" download className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white hover:bg-violet-700"><Download className="h-3.5 w-3.5" /> Download plugin (.zip)</a>
+              <Link href="/downloads" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"><Puzzle className="h-3.5 w-3.5" /> All platforms</Link>
               <a href="/DEPLOYMENT.md" className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted"><ShieldCheck className="h-3.5 w-3.5" /> Setup guide</a>
             </div>
           </div>

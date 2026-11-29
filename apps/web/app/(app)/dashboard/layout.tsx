@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UserButton } from "@clerk/nextjs";
 import { Bell, ExternalLink } from "lucide-react";
 import { getCurrentUser, requireTenant } from "@/lib/auth";
 import { isAdmin } from "@/lib/admin";
@@ -24,7 +25,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Link href={tenant.domain ? `https://${tenant.domain}` : "/"} target="_blank" className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted">
               View store <ExternalLink className="h-3 w-3" />
             </Link>
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xs font-semibold text-white">SO</div>
+            {process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY ? (
+              <UserButton afterSignOutUrl="/" />
+            ) : (
+              <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xs font-semibold text-white" title="Demo mode — no Clerk keys configured">SO</div>
+            )}
           </div>
         </header>
         <main className="flex-1 p-5 lg:p-7">{children}</main>
