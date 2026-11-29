@@ -91,7 +91,9 @@ Isolation is enforced at the data layer, not just in UI code:
 <script async src="https://api.mira.app/mira-widget.js"></script>
 ```
 
-Everything can also be configured with `data-*` attributes on the script tag (`data-tenant`, `data-api`, `data-color`, `data-avatar`, `data-name`, `data-position`, `data-auto-minimize`, `data-consent`). See `apps/widget/dist/embed.html` after a widget build.
+Everything can also be configured with `data-*` attributes on the script tag (`data-tenant`, `data-api`, `data-color`, `data-avatar`, `data-name`, `data-position`, `data-auto-minimize`, `data-consent`, `data-voice`). See `apps/widget/dist/embed.html` after a widget build.
+
+Shoppers can attach a photo in the chat, and merchants can opt into **voice input** (`data-voice="true"` or the Voice toggle in Settings). Voice uses the shopper's own browser Web Speech API — no audio is uploaded and no server API key is required. Ready-to-paste integrations for **WordPress, Next.js, PHP and Python** live in [`examples/`](./examples/README.md).
 
 ---
 
@@ -138,7 +140,7 @@ See `.env.example` for the full list. The important ones:
 
 ## Deployment
 
-Docker Compose and Render are both ready. See `DEPLOYMENT.md` for the complete guide, including migrations, WordPress plugin installation, environment reference, and a production hardening checklist.
+Docker Compose and Render are both ready. `render.yaml` uses the paid Docker runtime; for a **Render Free** web service use [`render.free.yaml`](./render.free.yaml) and follow [`RENDER_FREE.md`](./RENDER_FREE.md) (includes the values for `https://mira.imagiverseit.com`). See `DEPLOYMENT.md` for the complete guide, including migrations, WordPress plugin installation, environment reference, and a production hardening checklist.
 
 ```bash
 # Docker

@@ -1,0 +1,102 @@
+# Render Blueprint — FREE-TIER variant for Mira
+# Deploy with: Render dashboard → New → Blueprint → select this file
+#             (or use the blueprint file selector and choose render.free.yaml)
+# Docs: https://render.com/docs/blueprint-spec
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# WHY THIS FILE EXISTS
+# The default render.yaml uses `runtime: docker` with a paid/instance-based
+# plan; Render's Free tier cannot build custom Dockerfiles. This blueprint
+# instead uses `runtime: node` + `plan: free` and installs Bun during the build
+# and (if needed) at start, because the Node runtime has no Bun preinstalled.
+#
+# FREE-TIER LIMITS — PLEASE READ
+# • Free web services spin down after inactivity (~15 min). The first request
+#   after a spin-down can take ~30–60 s (cold start), including Prisma/Next
+#   boot. Health checks and shoppers may see a delay; this is expected.
+# • Free PostgreSQL is intended for development: limited storage/connects and
+#   no long-term retention guarantees. Render may reclaim/expire idle free
+#   databases — export regularly or point DATABASE_URL at an external Postgres.
+# • Free plans have no background workers and limited build minutes/RAM. The
+#   Next.js build may be slow; do not schedule heavy jobs on this service.
+# • Secrets are supplied in the Render dashboard (sync: false) — no secrets
+#   are stored in this file. NEXT_PUBLIC_* values are baked into the client
+#   bundle at BUILD time, so set them before the first deploy and redeploy
+#   after changing them.
+# ─────────────────────────────────────────────────────────────────────────────
+
+databases:
+  - name: mira-postgres-free
+    databaseName: mira
+    user: mira
+    plan: free
+    postgresMajorVersion: "16"
+    ipAllowList: []
+
+# If free managed Postgres is unavailable in your Render region/account,
+# delete the `databases:` block above and use an external Postgres provider:
+#
+#   envVars:
+#     - key: DATABASE_URL
+#       sync: false   # paste postgresql://user:pass@host:5432/mira?schema=public
+#     - key: DIRECT_URL
+#       sync: false   # same URL, or a direct (non-pooled) endpoint for migrations
+
+services:
+  - type: web
+    name: mira-web
+    runtime: node
+    plan: free
+    region: oregon
+    healthCheckPath: /api/health
+    buildCommand: |
+      curl -fsSL https://bun.sh/install | bash
+      # The installer places the binary at $HOME/.bun/bin/bun. Source its env
+      # file when present; otherwise put that directory on PATH explicitly.
+      if [ -f "$HOME/.bun/bin/bun.env" ]; then . "$HOME/.bun/bin/bun.env"; else export PATH="$HOME/.bun/bin:$PATH"; fi
+      "$HOME/.bun/bin/bun" --version
+      bun install
+      bun run db:generate
+      bun run build
+    startCommand: |
+      # A free runtime instance may not retain ~/.bun from the build phase.
+      if [ ! -x "$HOME/.bun/bin/bun" ]; then curl -fsSL https://bun.sh/install | bash; fi
+      export PATH="$HOME/.bun/bin:$PATH"
+      bun run start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mira-postgres-free
+          property: connectionString
+      - key: DIRECT_URL
+        fromDatabase:
+          name: mira-postgres-free
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3000"
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
+      - key: NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: NEXT_PUBLIC_CLERK_SIGN_IN_URL
+        value: /sign-in
+      - key: NEXT_PUBLIC_CLERK_SIGN_UP_URL
+        value: /sign-up
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: LLM_PROVIDER
+        value: groq
+      - key: WIDGET_ALLOWED_ORIGINS
+        sync: false
+      - key: TENANT_API_KEY_SALT
+        sync: false
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"

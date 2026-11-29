@@ -26,9 +26,14 @@ const html = `<!-- Mira — one-line embed. Replace TENANT_ID and the script URL
   data-avatar="🤖"
   data-position="bottom-right"
   data-auto-minimize="true"
-  data-consent="true">
+  data-consent="true"
+  data-voice="false">
 </script>
 -->
+
+<!-- Voice input uses the shopper's own browser (Web Speech API). Set
+     data-voice="true" to enable the microphone button; no server key needed.
+     Shoppers can also attach photos directly in the chat. -->
 `;
 
 writeFileSync(resolve(outDir, "embed.html"), html, "utf8");

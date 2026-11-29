@@ -102,6 +102,10 @@ export interface Recommendation {
   productId: string;
   title: string;
   price: number;
+  compareAtPrice?: number | null;
+  rating?: number | null;
+  reviewCount?: number | null;
+  stock?: number | null;
   currency: string;
   imageUrl?: string | null;
   url?: string | null;
@@ -143,6 +147,8 @@ export interface EngineInput {
   /** Product ids already recommended in this conversation (avoids repetition). */
   recommendedProductIds?: string[];
   memories?: Record<string, unknown>;
+  /** Shopper attached a photo to their message (MVP acknowledges it; no vision analysis). */
+  hasImage?: boolean;
   customer?: { name?: string | null; email?: string | null } | null;
   /** Turn index, used to rotate techniques deterministically in fallback mode. */
   turnIndex?: number;

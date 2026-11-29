@@ -24,6 +24,7 @@ export default async function SettingsPage() {
           personality: branding.personality || "",
           position: branding.position || "bottom-right",
           autoMinimize: branding.autoMinimize !== false,
+          voice: branding.voice === true,
         },
         settings: {
           currency: settings.currency || "USD",

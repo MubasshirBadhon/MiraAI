@@ -46,6 +46,15 @@ export async function POST(request: NextRequest) {
   const tenantId = String(body.tenantId || request.headers.get("x-mira-tenant") || "");
   const sessionId = String(body.sessionId || "").slice(0, 120);
   const message = String(body.message || "").trim().slice(0, 2000);
+  // Photos are accepted as small, browser-resized data URLs. They are stored
+  // with the turn for the merchant's records; MVP replies acknowledge them
+  // without claiming to analyse their contents.
+  const image =
+    typeof body.image === "string" &&
+    /^data:image\/(png|jpeg|jpg|webp|gif);base64,/.test(body.image) &&
+    body.image.length < 2_000_000
+      ? body.image
+      : null;
   if (!tenantId || !sessionId || !message) {
     return jsonError("tenantId, sessionId and message are required", 400, request);
   }
@@ -104,6 +113,7 @@ export async function POST(request: NextRequest) {
     title: p.title,
     description: p.description,
     price: num(p.price),
+    compareAtPrice: p.compareAtPrice ? num(p.compareAtPrice) : null,
     currency: p.currency,
     imageUrl: p.imageUrl,
     url: p.url,
@@ -142,6 +152,7 @@ export async function POST(request: NextRequest) {
       ? body.recommendedProductIds.map(String).slice(-12)
       : [],
     memories,
+    hasImage: Boolean(image),
     customer: null,
     turnIndex: turnCount,
   });
@@ -156,6 +167,7 @@ export async function POST(request: NextRequest) {
       conversationId: conversation.id,
       role: "USER",
       content: message,
+      actions: image ? { image } : undefined,
     }),
     appendMessage(db, {
       conversationId: conversation.id,

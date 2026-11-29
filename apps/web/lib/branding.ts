@@ -47,6 +47,8 @@ export function publicWidgetConfig(tenant: Pick<Tenant, "id" | "brandName" | "br
     autoMinimize: ai.autoMinimize,
     requireConsent: settings.requireConsent !== false,
     currency: ai.currency,
+    /** Voice recognition runs on the shopper's device; off by default in MVP. */
+    voice: branding.voice === true || settings.voice === true,
   };
 }
 

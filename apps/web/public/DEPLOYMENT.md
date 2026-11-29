@@ -6,7 +6,6 @@ This repository is a Bun-workspace monorepo:
 mira/
 ├── apps/web/                     # Next.js 15 App Router application
 ├── apps/widget/                  # pure-JS Shadow-DOM widget bundle
-├── apps/worker/                  # optional background worker (add when needed)
 ├── packages/database/            # Prisma schema + client (`prisma/schema.prisma`)
 ├── packages/                     # shared packages (ai, connectors, ...)
 ├── docker/
@@ -18,7 +17,7 @@ mira/
 └── DEPLOYMENT.md                 # this file
 ```
 
-Assumptions (owned by other workstreams): `apps/web` emits Next.js standalone output (`output: 'standalone'`), the app exposes `GET /api/health`, the Prisma schema lives at `packages/database/prisma/schema.prisma` (root scripts `db:migrate` / `db:deploy` already wrap it), and an optional worker would live at `apps/worker/index.ts`.
+Assumptions (owned by other workstreams): `apps/web` emits Next.js standalone output (`output: 'standalone'`), the app exposes `GET /api/health`, the Prisma schema lives at `packages/database/prisma/schema.prisma` (root scripts `db:migrate` / `db:deploy` already wrap it).
 
 ---
 
@@ -93,7 +92,7 @@ Verify: `curl -fsS http://localhost:3000/api/health` should return HTTP 200.
 
 1. Push the repository to GitHub/GitLab.
 2. In Render, choose **New → Blueprint** and select the repo. Render reads `render.yaml` from the root.
-3. Review the plan: one PostgreSQL 16 database (`mira-postgres`), one Docker web service (`mira-web`), one optional worker (`mira-worker`).
+3. Review the plan: one PostgreSQL 16 database (`mira-postgres`), one Docker web service (`mira-web`).
 4. Fill in the `sync: false` secrets in the Render dashboard (Clerk, Groq, public app URL). `DATABASE_URL` and `DIRECT_URL` are wired automatically from the managed database.
 5. Set `NEXT_PUBLIC_APP_URL` to the final public URL, e.g. `https://mira-web.onrender.com` or your custom domain.
 6. Click **Apply**. Render builds with `docker/Dockerfile`, deploys, and monitors `GET /api/health`.
@@ -121,8 +120,6 @@ Verify: `curl -fsS http://localhost:3000/api/health` should return HTTP 200.
    ```
    Run it manually from the Render dashboard, then remove it.
 
-8. Remove the `mira-worker` block from `render.yaml` if `apps/worker/index.ts` does not exist in your deployment (it is optional and not present in a default checkout).
-
 Notes:
 
 - Render's Docker runtime requires a paid/instance-based plan; the Free tier does not support custom Dockerfiles.
@@ -135,25 +132,25 @@ Notes:
 
 | Variable | Required | Used by | Description |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | Yes | web, migrate, worker, Render | Prisma PostgreSQL connection string. Compose default points at `postgres:5432`. |
+| `DATABASE_URL` | Yes | web, migrate, Render | Prisma PostgreSQL connection string. Compose default points at `postgres:5432`. |
 | `DIRECT_URL` | Recommended | Prisma migrations | Direct database connection (bypasses poolers such as PgBouncer). |
 | `POSTGRES_USER` | Compose | postgres | Database user (default `mira`). |
 | `POSTGRES_PASSWORD` | Compose | postgres | Database password (default `mira` — change in production). |
 | `POSTGRES_DB` | Compose | postgres | Database name (default `mira`). |
 | `POSTGRES_PORT` | No | Compose | Host port for PostgreSQL (default 5432). |
-| `NODE_ENV` | Yes in prod | web, worker | `production` enables Next.js optimisations. |
+| `NODE_ENV` | Yes in prod | web | `production` enables Next.js optimisations. |
 | `PORT` | No | web | Server port; Dockerfile sets 3000. |
 | `NEXT_PUBLIC_APP_URL` | Yes | web (build time) | Canonical public URL used in links and callbacks. |
 | `NEXT_PUBLIC_API_URL` | Yes | web (build time) | Public API base URL (default `http://localhost:3000` in dev). |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | web (build time) | Clerk browser key. Safe to expose to clients. Leave blank in dev to use the built-in fallback user. |
-| `CLERK_SECRET_KEY` | Yes | web, worker | Clerk server key. **Secret.** |
+| `CLERK_SECRET_KEY` | Yes | web | Clerk server key. **Secret.** |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_URL` / `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | No | web (build time) | Clerk auth routes (defaults `/sign-in`, `/sign-up`). |
-| `LLM_PROVIDER` | No | web, worker | `groq`, `openai`, `anthropic` or `deterministic` (blueprint uses `groq`). |
-| `GROQ_API_KEY` | Yes (Groq) | web, worker | Groq inference API key. **Secret.** |
-| `GROQ_MODEL` | No | web, worker | Model id, e.g. `llama-3.3-70b-versatile`. |
-| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Conditional | web, worker | Required only when `LLM_PROVIDER` selects those providers. **Secret.** |
+| `LLM_PROVIDER` | No | web | `groq`, `openai`, `anthropic` or `deterministic` (blueprint uses `groq`). |
+| `GROQ_API_KEY` | Yes (Groq) | web | Groq inference API key. **Secret.** |
+| `GROQ_MODEL` | No | web | Model id, e.g. `llama-3.3-70b-versatile`. |
+| `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | Conditional | web | Required only when `LLM_PROVIDER` selects those providers. **Secret.** |
 | `WIDGET_ALLOWED_ORIGINS` | Yes | web | Comma-separated storefront origins permitted to embed the widget. Avoid `*` in production. |
-| `TENANT_API_KEY_SALT` | Yes | web, worker | Salt for tenant API key hashing. **Secret** — rotate carefully. |
+| `TENANT_API_KEY_SALT` | Yes | web | Salt for tenant API key hashing. **Secret** — rotate carefully. |
 | `FREE_PLAN_MESSAGE_LIMIT` | No | web | Monthly message quota on the free plan (default 250). |
 | `NEXT_TELEMETRY_DISABLED` | No | all | Set to `1` to disable Next.js telemetry. |
 | `PRISMA_SCHEMA` | No | migrate | Schema path (default `packages/database/prisma/schema.prisma`). |

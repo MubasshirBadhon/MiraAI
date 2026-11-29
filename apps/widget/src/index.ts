@@ -23,6 +23,8 @@ interface Window {
     autoMinimize?: boolean;
     requireConsent?: boolean;
     currency?: string;
+    /** Opt-in voice input via the shopper's own browser (no server API key). */
+    voice?: boolean;
   };
 }
 
@@ -33,6 +35,10 @@ interface Window {
     productId: string;
     title: string;
     price: number;
+    compareAtPrice?: number | null;
+    rating?: number | null;
+    reviewCount?: number | null;
+    stock?: number | null;
     currency: string;
     imageUrl?: string | null;
     url?: string | null;
@@ -64,6 +70,7 @@ interface Window {
     autoMinimize: boolean;
     requireConsent: boolean;
     currency: string;
+    voice: boolean;
   }
 
   const script = document.currentScript as HTMLScriptElement | null;
@@ -83,6 +90,7 @@ interface Window {
     autoMinimize: attr("data-auto-minimize", "true") !== "false",
     requireConsent: attr("data-consent", "true") !== "false",
     currency: attr("data-currency", "USD"),
+    voice: attr("data-voice", window.MIRA_CONFIG?.voice ? "true" : "false") !== "false",
   };
 
   if (!cfg.tenantId) {
@@ -109,8 +117,13 @@ interface Window {
       id: string;
       role: "user" | "assistant" | "system";
       content: string;
+      image?: string;
       recommendation?: Recommendation | null;
     }>,
+    /** The current speech-to-text recognition session, when voice is enabled. */
+    recognition: null as any,
+    pendingImage: null as string | null,
+    speak: readLocal(storageKey("speak")) === "true",
     budget: {
       limit: Number(readLocal(storageKey("budget")) || 0) || null,
       spent: 0,
@@ -155,6 +168,10 @@ interface Window {
   const budgetText = $<HTMLSpanElement>(".mira-budget-text");
   const budgetEditor = $<HTMLDivElement>(".mira-budget-editor");
   const budgetInput = $<HTMLInputElement>(".mira-budget-input");
+  const voiceBtn = $<HTMLButtonElement>(".mira-voice-btn");
+  const speakBtn = $<HTMLButtonElement>(".mira-speak-btn");
+  const attachBtn = $<HTMLButtonElement>(".mira-attach-btn");
+  const attachInput = $<HTMLInputElement>(".mira-attach-input");
 
   const applyBranding = () => {
     root.style.setProperty("--mira-primary", cfg.primaryColor);
@@ -195,6 +212,7 @@ interface Window {
         autoMinimize: remote.autoMinimize ?? cfg.autoMinimize,
         requireConsent: remote.requireConsent ?? cfg.requireConsent,
         currency: remote.currency || cfg.currency,
+        voice: remote.voice ?? cfg.voice,
       });
       root.classList.remove("mira-bottom-right", "mira-bottom-left");
       root.classList.add(`mira-${cfg.position}`);
@@ -239,23 +257,36 @@ interface Window {
         const image = p.imageUrl
           ? `<img src="${escapeHtml(p.imageUrl)}" alt="" onerror="this.style.display='none'">`
           : `<div class="mira-product-placeholder">${escapeHtml(p.title.slice(0, 1))}</div>`;
+        const rating = p.rating
+          ? `<span class="mira-rating">★ ${Number(p.rating).toFixed(1)}${p.reviewCount ? ` (${Number(p.reviewCount).toLocaleString()})` : ""}</span>`
+          : "";
+        const was = p.compareAtPrice && p.compareAtPrice > p.price
+          ? `<span class="mira-was">${money(p.compareAtPrice, p.currency)}</span>`
+          : "";
+        const stock = p.stock !== null && p.stock !== undefined && p.stock <= 25
+          ? `<span class="mira-stock">Only ${p.stock} left</span>`
+          : "";
         card = `
           <div class="mira-card">
             <div class="mira-card-top">${image}
               <div class="mira-card-info">
                 <span class="mira-card-label">${p.technique ? techniqueLabel(p.technique) : "Picked for you"}</span>
                 <strong>${escapeHtml(p.title)}</strong>
-                <span class="mira-price">${money(p.price, p.currency)}</span>
+                <span><span class="mira-price">${money(p.price, p.currency)}</span> ${was} ${rating}</span>
+                ${stock}
               </div>
             </div>
             ${p.talkTrack ? `<p class="mira-card-why">${escapeHtml(p.talkTrack)}</p>` : ""}
             <div class="mira-card-actions">
-              <button data-action="view" data-id="${escapeHtml(p.productId)}" data-url="${escapeHtml(p.url || "")}">View product</button>
+              <button data-action="view" data-id="${escapeHtml(p.productId)}" data-url="${escapeHtml(p.url || "")}">View product ↗</button>
               <button class="mira-primary-btn" data-action="add" data-id="${escapeHtml(p.productId)}">Add to cart</button>
             </div>
           </div>`;
       }
-      return `<div class="mira-row mira-${m.role}"><div class="mira-bubble">${safe}${card}</div></div>`;
+      const attachment = m.image
+        ? `<img class="mira-attachment" src="${escapeHtml(m.image)}" alt="Customer attachment">`
+        : "";
+      return `<div class="mira-row mira-${m.role}"><div class="mira-bubble">${safe}${attachment}${card}</div></div>`;
     }).join("");
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
@@ -278,11 +309,13 @@ interface Window {
     role: ChatTurn["role"],
     content: string,
     recommendation?: Recommendation | null,
+    image?: string | null,
   ) {
     state.messages.push({
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       role,
       content,
+      image: image ?? undefined,
       recommendation: recommendation ?? null,
     });
     renderMessages();
@@ -389,17 +422,20 @@ interface Window {
   // ── Chat flow ──────────────────────────────────────────────────────────────
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const text = input.value.trim();
+    const text = input.value.trim() || (state.pendingImage ? "What do you think of this?" : "");
     if (!text || state.busy) return;
+    const image = state.pendingImage;
+    state.pendingImage = null;
     input.value = "";
+    renderPendingImage();
     suggestions.hidden = true;
     cancelMinimize();
-    addMessage("user", text);
-    state.turns.push({ role: "user", content: text });
-    await sendMessage(text);
+    addMessage("user", text, null, image);
+    state.turns.push({ role: "user", content: image ? `${text} [photo attached]` : text });
+    await sendMessage(text, image);
   });
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, image?: string | null) {
     setBusy(true);
     interacting = false;
     try {
@@ -411,6 +447,7 @@ interface Window {
         budget: state.budget,
         consent: state.consent,
         recommendedProductIds: state.recommendedIds,
+        ...(image ? { image } : {}),
       });
 
       state.turns.push({ role: "assistant", content: result.reply });
@@ -429,6 +466,7 @@ interface Window {
       }
       renderBudget();
       addMessage("assistant", result.reply, result.recommendation);
+      speak(result.reply);
       await handleActions(result);
     } catch (error) {
       addMessage("assistant", "I lost the connection for a moment. Could you try that again?");
@@ -480,6 +518,12 @@ interface Window {
         state.budget.spent = result.subtotal;
         renderBudget();
       }
+      // Continue the sequence with the next-highest item still inside budget.
+      const nextRow = document.createElement("div");
+      nextRow.className = "mira-row mira-assistant";
+      nextRow.innerHTML = `<div class="mira-bubble"><button class="mira-next" data-action="next">Show me the next one →</button></div>`;
+      messagesEl.appendChild(nextRow);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
     } catch {
       if (button) { button.disabled = false; button.textContent = "Add to cart"; }
       addMessage("assistant", "I couldn't add that just now — please try again in a moment.");
@@ -508,11 +552,118 @@ interface Window {
       const url = target.dataset.url;
       if (url) window.location.href = url;
       else void checkout();
+    } else if (action === "next") {
+      target.disabled = true;
+      const text = "Show me the next product that fits my budget.";
+      addMessage("user", text);
+      state.turns.push({ role: "user", content: text });
+      void sendMessage(text);
     }
+  });
+
+  // ── Device-only voice & image input ────────────────────────────────────────
+  // Voice runs entirely in the shopper's browser (Web Speech API). No server
+  // API key, no audio upload, and nothing is stored unless the shopper speaks.
+  function speak(text: string) {
+    if (!state.speak || typeof speechSynthesis === "undefined") return;
+    try {
+      const utterance = new SpeechSynthesisUtterance(text.replace(/[*_#>]/g, "").slice(0, 500));
+      utterance.rate = 1.03;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    } catch { /* speech unsupported on this device */ }
+  }
+
+  function syncSpeakButton() {
+    speakBtn.classList.toggle("mira-active", state.speak);
+    speakBtn.setAttribute("aria-pressed", String(state.speak));
+  }
+
+  speakBtn.addEventListener("click", () => {
+    state.speak = !state.speak;
+    writeLocal(storageKey("speak"), String(state.speak));
+    syncSpeakButton();
+    if (!state.speak && typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  });
+
+  function setupVoice() {
+    const Recognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!cfg.voice || !Recognition) { voiceBtn.hidden = true; return; }
+    const recognition = new Recognition();
+    recognition.lang = navigator.language || "en-US";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onresult = (event: any) => {
+      let text = "";
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        text += event.results[i][0]?.transcript || "";
+      }
+      input.value = text;
+      if (event.results[event.results.length - 1]?.isFinal) {
+        voiceBtn.classList.remove("mira-listening");
+        void form.requestSubmit();
+      }
+    };
+    recognition.onerror = () => voiceBtn.classList.remove("mira-listening");
+    recognition.onend = () => voiceBtn.classList.remove("mira-listening");
+    voiceBtn.addEventListener("click", () => {
+      if (voiceBtn.classList.contains("mira-listening")) { recognition.stop(); return; }
+      try {
+        recognition.start();
+        voiceBtn.classList.add("mira-listening");
+      } catch { voiceBtn.classList.remove("mira-listening"); }
+    });
+    state.recognition = recognition;
+  }
+
+  function renderPendingImage() {
+    attachBtn.classList.toggle("mira-active", Boolean(state.pendingImage));
+    attachBtn.textContent = state.pendingImage ? "🖼️" : "📎";
+    attachBtn.setAttribute("aria-label", state.pendingImage ? "Photo attached — click to remove" : "Attach a photo");
+  }
+
+  async function resizeImage(file: File): Promise<string> {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    try {
+      const img = new Image();
+      img.src = dataUrl;
+      await new Promise<void>((resolve) => {
+        if (img.complete) resolve();
+        else { img.onload = () => resolve(); img.onerror = () => resolve(); }
+      });
+      const scale = Math.min(1, 900 / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round((img.width || 1) * scale);
+      canvas.height = Math.round((img.height || 1) * scale);
+      canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.75);
+    } catch { return dataUrl; }
+  }
+
+  attachBtn.addEventListener("click", () => {
+    if (state.pendingImage) { state.pendingImage = null; renderPendingImage(); return; }
+    attachInput.click();
+  });
+  attachInput.addEventListener("change", async () => {
+    const file = attachInput.files?.[0];
+    if (!file || !file.type.startsWith("image/")) return;
+    state.pendingImage = await resizeImage(file);
+    attachInput.value = "";
+    renderPendingImage();
+    input.focus();
   });
 
   // ── Boot ───────────────────────────────────────────────────────────────────
   applyBranding();
+  setupVoice();
+  if (typeof speechSynthesis === "undefined") speakBtn.hidden = true;
+  else syncSpeakButton();
+  renderPendingImage();
   renderBudget();
   updateConsentUI();
   void loadRemoteConfig();
@@ -598,6 +749,17 @@ function CSS(): string {
 .mira-input:disabled{opacity:.6;}
 .mira-send{width:40px;height:40px;flex:0 0 40px;border:0;border-radius:11px;background:var(--mira-primary);color:#fff;font-size:17px;cursor:pointer;display:grid;place-items:center;}
 .mira-send:disabled{opacity:.5;}
+.mira-tool-btn{width:34px;height:34px;flex:0 0 34px;border:1px solid #e6e2f2;background:#faf9fd;border-radius:9px;cursor:pointer;font-size:15px;display:grid;place-items:center;color:#534e66;}
+.mira-tool-btn:hover{border-color:var(--mira-primary);color:var(--mira-primary);}
+.mira-tool-btn.mira-active{background:var(--mira-primary);border-color:var(--mira-primary);color:#fff;}
+.mira-voice-btn.mira-listening{background:var(--mira-primary);color:#fff;border-color:var(--mira-primary);animation:mira-listen 1.1s infinite;}
+@keyframes mira-listen{0%,100%{box-shadow:0 0 0 0 rgba(124,92,252,.45)}50%{box-shadow:0 0 0 6px rgba(124,92,252,0)}}
+.mira-attachment{display:block;max-width:100%;max-height:140px;border-radius:10px;margin-top:8px;object-fit:cover;}
+.mira-rating{font-size:10.5px;color:#b45309;font-weight:700;white-space:nowrap;}
+.mira-was{font-size:11px;color:#9ca3af;text-decoration:line-through;}
+.mira-stock{font-size:9.5px;font-weight:700;color:#dc2626;background:#fef2f2;border-radius:5px;padding:1px 5px;align-self:flex-start;}
+.mira-next{border:1px solid var(--mira-primary);background:#fff;color:var(--mira-primary);border-radius:99px;padding:6px 12px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:inherit;}
+.mira-next:hover{background:var(--mira-primary);color:#fff;}
 @media(max-width:480px){
   .mira-root{bottom:0;right:0;left:0;}
   .mira-panel{width:100%;height:min(78vh,680px);border-radius:20px 20px 0 0;transform-origin:bottom center;}
@@ -641,7 +803,11 @@ function TEMPLATE(): string {
     <button data-suggest="Show me your best seller">⭐ Best seller</button>
   </div>
   <form class="mira-form">
+    <button class="mira-tool-btn mira-attach-btn" type="button" aria-label="Attach a photo">📎</button>
+    <button class="mira-tool-btn mira-voice-btn" type="button" aria-label="Speak your message">🎙</button>
+    <input class="mira-attach-input" type="file" accept="image/*" hidden>
     <input class="mira-input" placeholder="Ask Mira anything…" autocomplete="off" aria-label="Message Mira">
+    <button class="mira-tool-btn mira-speak-btn" type="button" aria-label="Read replies aloud" aria-pressed="false">🔊</button>
     <button class="mira-send" type="submit" aria-label="Send">➤</button>
   </form>
 </div>

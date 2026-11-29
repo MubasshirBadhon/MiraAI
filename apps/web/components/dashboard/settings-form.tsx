@@ -77,6 +77,7 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
           <div><Label>Widget position</Label><select className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm" value={values.branding.position || "bottom-right"} onChange={(e) => setBranding("position", e.target.value)}><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></div>
           <div className="flex items-end"><label className="flex cursor-pointer items-center gap-2 pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-violet-600" checked={values.branding.autoMinimize !== false} onChange={(e) => setBranding("autoMinimize", e.target.checked)} /> Auto-minimize after replies</label></div>
           <div className="flex items-end"><label className="flex cursor-pointer items-center gap-2 pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-violet-600" checked={values.settings.requireConsent !== false} onChange={(e) => setSetting("requireConsent", e.target.checked)} /> Ask for memory consent</label></div>
+          <div className="flex items-end"><label className="flex cursor-pointer items-center gap-2 pb-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-violet-600" checked={values.branding.voice === true} onChange={(e) => setBranding("voice", e.target.checked)} /> Voice input (uses shopper&apos;s device)</label></div>
         </div>
       </div>
 
