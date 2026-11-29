@@ -1,0 +1,33 @@
+{
+  "name": "mira-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mira — the world's most persuasive AI shopping companion. Multi-tenant SaaS monorepo.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/web dev",
+    "build": "bun run --cwd packages/database build && bun run --cwd packages/ai build && bun run --cwd packages/connectors build && bun run widget:build && bun run assets:sync && bun run --cwd apps/web build",
+    "start": "bun run --cwd apps/web start",
+    "widget:build": "bun run --cwd apps/widget build",
+    "assets:sync": "mkdir -p apps/web/public/plugins/wordpress/includes apps/web/public/plugins/wordpress/assets apps/web/public/downloads && cp -R plugins/wordpress/. apps/web/public/plugins/wordpress/ && cp apps/widget/dist/mira-widget.js apps/web/public/mira-widget.js && cp DEPLOYMENT.md apps/web/public/DEPLOYMENT.md",
+    "db:generate": "bunx prisma generate --schema packages/database/prisma/schema.prisma",
+    "db:push": "bunx prisma db push --schema packages/database/prisma/schema.prisma",
+    "db:migrate": "bunx prisma migrate dev --schema packages/database/prisma/schema.prisma",
+    "db:deploy": "bunx prisma migrate deploy --schema packages/database/prisma/schema.prisma",
+    "db:seed": "bun run --cwd packages/database seed",
+    "typecheck": "bun run --cwd packages/database typecheck && bun run --cwd packages/ai typecheck && bun run --cwd packages/connectors typecheck && bun run --cwd apps/widget typecheck && bun run --cwd apps/web typecheck",
+    "lint": "bun run --cwd apps/web lint"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.1.14",
+    "@types/node": "^22.13.1",
+    "prisma": "^6.4.1",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "bun": ">=1.1.0"
+  }
+}

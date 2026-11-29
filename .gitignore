@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# builds
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# env & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# data
+*.db
+*.sqlite
+postgres-data/
+
+# logs & misc
+*.log
+npm-debug.log*
+.DS_Store
+coverage/
+.vscode/
+.idea/

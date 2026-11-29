@@ -1,0 +1,83 @@
+# Mira local stack. Build context is the monorepo root (parent of this file).
+#
+#   cp .env.example .env   # create at the monorepo root (mira/.env)
+#   docker compose -f docker/docker-compose.yml up --build
+#
+# Run migrations once the database is healthy:
+#   docker compose -f docker/docker-compose.yml --profile tools run --rm migrate
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mira}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mira}
+      POSTGRES_DB: ${POSTGRES_DB:-mira}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mira} -d ${POSTGRES_DB:-mira}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mira:mira@postgres:5432/mira}
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      NODE_ENV: production
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+
+  # One-shot Prisma migration runner. Uses the build stage so the CLI and the
+  # schema are present. Override PRISMA_SCHEMA if your schema lives elsewhere.
+  migrate:
+    profiles: ["tools"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: build
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://mira:mira@postgres:5432/mira}
+      PRISMA_SCHEMA: ${PRISMA_SCHEMA:-packages/database/prisma/schema.prisma}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    command: >
+      sh -c 'bunx prisma migrate deploy --schema "$${PRISMA_SCHEMA:-packages/database/prisma/schema.prisma}"'
+
+  # Optional database GUI: `docker compose --profile tools up adminer`.
+  adminer:
+    profiles: ["tools"]
+    image: adminer:4
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "${ADMINER_PORT:-8080}:8080"
+
+volumes:
+  postgres_data:

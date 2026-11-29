@@ -1,0 +1,64 @@
+/**
+ * Mira WordPress plugin – admin settings + no-JS fallback.
+ * Intentionally tiny; the widget itself ships its own styles.
+ */
+
+/* Settings page ---------------------------------------------------------- */
+.mira-settings-wrap {
+	max-width: 760px;
+}
+
+.mira-settings-wrap .form-table th {
+	width: 220px;
+}
+
+.mira-settings-wrap .form-table td {
+	vertical-align: middle;
+}
+
+.mira-settings-wrap .description {
+	color: #646970;
+}
+
+.mira-settings-wrap input[type="color"] {
+	width: 56px;
+	height: 32px;
+	padding: 2px;
+}
+
+.mira-settings-wrap code {
+	background: #f0f0f1;
+	padding: 1px 5px;
+	border-radius: 3px;
+}
+
+/* JavaScript-disabled fallback ------------------------------------------- */
+.mira-fallback {
+	position: fixed;
+	right: 20px;
+	bottom: 20px;
+	z-index: 99999;
+}
+
+.mira-fallback-button {
+	display: inline-block;
+	padding: 10px 16px;
+	border-radius: 999px;
+	background: #111827;
+	color: #ffffff;
+	font: 600 14px/1.2 system-ui, -apple-system, "Segoe UI", sans-serif;
+	text-decoration: none;
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+}
+
+.mira-fallback-button:hover,
+.mira-fallback-button:focus {
+	background: #374151;
+	color: #ffffff;
+	text-decoration: none;
+}
+
+.mira-fallback-button--inline {
+	position: static;
+	box-shadow: none;
+}

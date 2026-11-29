@@ -1,0 +1,381 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// Mira — multi-tenant data model
+//
+// Isolation rule: EVERY tenant-owned table carries a `tenantId`, is indexed on
+// it, and cascades from Tenant. Application code must always go through
+// `tenantDb(tenantId)` from @mira/database/tenant, which injects and verifies
+// the tenant filter on every query. There is intentionally no global "admin"
+// query path in the application layer.
+// ─────────────────────────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+enum Plan {
+  FREE
+  STARTER
+  GROWTH
+  SCALE
+  ENTERPRISE
+}
+
+enum TenantRole {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum StorePlatform {
+  WOOCOMMERCE
+  SHOPIFY
+  CUSTOM
+  CSV
+  JSON
+}
+
+enum ConnectionStatus {
+  PENDING
+  CONNECTED
+  ERROR
+  DISCONNECTED
+}
+
+enum ConsentType {
+  GUEST
+  IMPLIED
+  EXPLICIT
+  LOGGED_IN
+}
+
+enum ConversationStatus {
+  ACTIVE
+  ARCHIVED
+  CLOSED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum CartStatus {
+  OPEN
+  ABANDONED
+  CONVERTED
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum SalesTechnique {
+  SCARCITY
+  SOCIAL_PROOF
+  FUTURE_PACING
+  LOSS_AVERSION
+  ANCHORING
+  AUTHORITY
+  URGENCY
+  RECIPROCITY
+}
+
+// ── Identity & tenancy ───────────────────────────────────────────────────────
+
+model Tenant {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  name        String
+  domain      String?
+  plan        Plan         @default(FREE)
+  status      TenantStatus @default(TRIAL)
+  brandName   String       @default("Mira")
+  branding    Json         @default("{}")
+  settings    Json         @default("{}")
+  apiKeyHash  String?      @unique
+  trialEndsAt DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  members       TenantMember[]
+  stores        StoreConnection[]
+  products      Product[]
+  customers     Customer[]
+  carts         Cart[]
+  orders        Order[]
+  conversations Conversation[]
+  messages      Message[]
+  memories      CustomerMemory[]
+  consents      ConsentRecord[]
+  imports       ProductImport[]
+  events        AnalyticsEvent[]
+}
+
+model TenantMember {
+  id        String     @id @default(cuid())
+  tenantId  String
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  email     String
+  role      TenantRole @default(MEMBER)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+// ── Store connections & catalogue ───────────────────────────────────────────
+
+model StoreConnection {
+  id              String          @id @default(cuid())
+  tenantId        String
+  tenant          Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  platform        StorePlatform
+  name            String?
+  apiBaseUrl      String?
+  credentials     Json            @default("{}")
+  status          ConnectionStatus @default(PENDING)
+  lastSyncedAt    DateTime?
+  lastError       String?
+  settings        Json            @default("{}")
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, platform])
+}
+
+model Product {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  externalId     String
+  title          String
+  description    String   @default("")
+  price          Decimal  @db.Decimal(12, 2)
+  compareAtPrice Decimal? @db.Decimal(12, 2)
+  currency       String   @default("USD")
+  imageUrl       String?
+  url            String?
+  sku            String?
+  categories     String[] @default([])
+  tags           String[] @default([])
+  stock          Int?
+  rating         Float?
+  reviewCount    Int?
+  attributes     Json     @default("{}")
+  featured       Boolean  @default(false)
+  active         Boolean  @default(true)
+  syncedAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, active])
+  @@index([tenantId, price])
+}
+
+// ── Shoppers, carts & orders ─────────────────────────────────────────────────
+
+model Customer {
+  id         String   @id @default(cuid())
+  tenantId   String
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  externalId String?
+  email      String?
+  name       String?
+  phone      String?
+  metadata   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  carts         Cart[]
+  orders        Order[]
+  conversations Conversation[]
+  memories      CustomerMemory[]
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, email])
+}
+
+model Cart {
+  id              String     @id @default(cuid())
+  tenantId        String
+  tenant          Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId      String?
+  customer        Customer?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  conversationId  String?
+  sessionId       String?
+  items           Json       @default("[]")
+  subtotal        Decimal    @default(0) @db.Decimal(12, 2)
+  budget          Decimal?   @db.Decimal(12, 2)
+  currency        String     @default("USD")
+  status          CartStatus @default(OPEN)
+  checkoutUrl     String?
+  externalCartId  String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  orders Order[]
+
+  @@index([tenantId, status])
+  @@index([tenantId, sessionId])
+}
+
+model Order {
+  id         String      @id @default(cuid())
+  tenantId   String
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  cartId     String?
+  cart       Cart?       @relation(fields: [cartId], references: [id], onDelete: SetNull)
+  externalId String?
+  total      Decimal     @db.Decimal(12, 2)
+  currency   String      @default("USD")
+  status     OrderStatus @default(PENDING)
+  items      Json        @default("[]")
+  placedAt   DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@unique([tenantId, externalId])
+  @@index([tenantId, status])
+}
+
+// ── Conversations, memory & consent ──────────────────────────────────────────
+
+model Conversation {
+  id             String             @id @default(cuid())
+  tenantId       String
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId     String?
+  customer       Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  sessionId      String
+  consent        ConsentType        @default(GUEST)
+  status         ConversationStatus @default(ACTIVE)
+  budget         Decimal?           @db.Decimal(12, 2)
+  spent          Decimal            @default(0) @db.Decimal(12, 2)
+  currency       String             @default("USD")
+  buyingStyle    Json               @default("{}")
+  summary        String?
+  metadata       Json               @default("{}")
+  startedAt      DateTime           @default(now())
+  lastMessageAt  DateTime           @default(now())
+  closedAt       DateTime?
+
+  messages Message[]
+
+  @@unique([tenantId, sessionId])
+  @@index([tenantId, status, lastMessageAt])
+}
+
+model Message {
+  id              String       @id @default(cuid())
+  tenantId        String
+  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversationId  String
+  conversation    Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role            MessageRole
+  content         String
+  recommendation  Json?
+  actions         Json?
+  techniques      String[]     @default([])
+  tokensUsed      Int?
+  latencyMs       Int?
+  createdAt       DateTime     @default(now())
+
+  @@index([tenantId, conversationId, createdAt])
+}
+
+model CustomerMemory {
+  id         String    @id @default(cuid())
+  tenantId   String
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  scopeKey   String
+  key        String
+  value      Json
+  confidence Float     @default(0.5)
+  source     String    @default("conversation")
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@unique([tenantId, scopeKey, key])
+  @@index([tenantId, customerId])
+}
+
+model ConsentRecord {
+  id         String      @id @default(cuid())
+  tenantId   String
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sessionId  String?
+  customerId String?
+  type       ConsentType
+  granted    Boolean     @default(true)
+  grantedAt  DateTime    @default(now())
+  revokedAt  DateTime?
+  ip         String?
+  userAgent  String?
+  metadata   Json        @default("{}")
+
+  @@index([tenantId, sessionId])
+  @@index([tenantId, customerId])
+}
+
+model ProductImport {
+  id            String       @id @default(cuid())
+  tenantId      String
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  source        String
+  status        ImportStatus @default(PENDING)
+  fileName      String?
+  rowCount      Int          @default(0)
+  importedCount Int          @default(0)
+  failedCount   Int          @default(0)
+  errors        Json         @default("[]")
+  createdAt     DateTime     @default(now())
+  completedAt   DateTime?
+
+  @@index([tenantId, createdAt])
+}
+
+model AnalyticsEvent {
+  id             String   @id @default(cuid())
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversationId String?
+  type           String
+  payload        Json     @default("{}")
+  createdAt      DateTime @default(now())
+
+  @@index([tenantId, type, createdAt])
+}

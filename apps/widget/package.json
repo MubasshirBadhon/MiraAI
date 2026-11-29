@@ -1,0 +1,16 @@
+{
+  "name": "@mira/widget",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --minify --format=iife --target=es2020 --outfile=dist/mira-widget.js && bun run build:embed",
+    "build:dev": "esbuild src/index.ts --bundle --format=iife --target=es2020 --outfile=dist/mira-widget.js",
+    "build:embed": "bun run scripts/build-embed.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.1",
+    "typescript": "^5.7.3"
+  }
+}

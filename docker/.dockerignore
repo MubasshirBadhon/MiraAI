@@ -1,0 +1,27 @@
+# Dependencies and build output
+**/node_modules
+**/.next
+**/dist
+**/build
+**/out
+**/.turbo
+
+# VCS and secrets
+.git
+.gitignore
+**/.env
+**/.env.*
+!.env.example
+
+# Tests, logs, caches, local data
+**/coverage
+**/.cache
+**/*.log
+**/*.tsbuildinfo
+**/.DS_Store
+npm-debug.log*
+yarn-error.log*
+
+# Editor / OS files
+**/.vscode
+**/.idea
